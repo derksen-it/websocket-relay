@@ -195,12 +195,15 @@ func (s *relay) readLoop(r *room, p *client) {
 	}
 }
 
-func (s *relay) writeLoop(p *client) {
+// Ping waits for the reader to process a pong. Keep that wait independent
+// of outgoing deliveries, with only one outstanding ping per connection.
+func (s *relay) pingLoop(p *client) {
 	ticker := time.NewTicker(s.c.ping)
 	defer ticker.Stop()
 	for !p.stopped() {
 		select {
 		case <-p.done:
+			return
 		case <-ticker.C:
 			ctx, cancel := context.WithTimeout(context.Background(), s.c.pong)
 			err := p.ws.Ping(ctx)
@@ -208,6 +211,14 @@ func (s *relay) writeLoop(p *client) {
 			if err != nil {
 				p.stop("ping")
 			}
+		}
+	}
+}
+
+func (s *relay) writeLoop(p *client) {
+	for !p.stopped() {
+		select {
+		case <-p.done:
 		case m := <-p.out:
 			ctx, cancel := context.WithTimeout(context.Background(), s.c.write)
 			err := p.ws.Write(ctx, m.kind, m.data)
@@ -291,9 +302,11 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	ws.SetReadLimit(int64(s.c.maxMessage))
 	p = &client{ws: ws, out: make(chan message, s.c.queueMessages), done: make(chan struct{})}
 	s.join(r, p)
-	readDone := make(chan struct{})
-	go func() { defer close(readDone); s.readLoop(r, p) }()
+	var workers sync.WaitGroup
+	workers.Go(func() { s.readLoop(r, p) })
+	workers.Go(func() { s.pingLoop(p) })
+	// Closing the socket unblocks both reads and any outstanding ping.
 	s.writeLoop(p)
-	<-readDone
+	workers.Wait()
 	slog.Debug("disconnected", "reason", p.reason)
 }

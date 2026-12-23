@@ -44,7 +44,8 @@ release any reservation. No listing or admin endpoints are exposed here.
 The first successful upgrade activates a channel. The last departure removes
 it. Each recipient gets the same message type and bytes, in sender order.
 There is no echo, global ordering, delivery acknowledgment or history. Control
-frames stay local. Text must be valid UTF-8. Compression is disabled.
+frames stay local. The relay continues forwarding messages while waiting for
+a pong and closes the connection if the pong deadline expires. Text must be valid UTF-8. Compression is disabled.
 Clients must read continuously to answer pings, implement request timeouts,
 and reconnect with exponential backoff and jitter. A restart loses every
 connection. Independent processes have separate channels, so run one instance.
@@ -65,12 +66,12 @@ positive. Durations use Go syntax from 1ms through 24h. IP expiry is at least
 | RELAY_MAX_CONNECTIONS | 1000 | Active and reserved upgrades |
 | RELAY_MAX_CHANNELS | 1000 | Includes pending channel reservations |
 | RELAY_MAX_CONNECTIONS_PER_CHANNEL | 5 | Includes pending upgrades |
-| RELAY_MAX_MESSAGE_BYTES | 65536 | Whole reassembled input |
+| RELAY_MAX_MESSAGE_BYTES | 4096 | Whole reassembled input (4 KiB) |
 | RELAY_QUEUE_MESSAGES | 8 | Waiting deliveries per recipient |
 | RELAY_QUEUE_BYTES_PER_CLIENT | 262144 | Outstanding bytes per recipient |
 | RELAY_QUEUE_BYTES_GLOBAL | 33554432 | Outstanding bytes across recipients |
 | RELAY_MESSAGES_PER_SECOND | 20 | Inbound messages per connection |
-| RELAY_BYTES_PER_SECOND | 262144 | Inbound payload bytes per connection |
+| RELAY_BYTES_PER_SECOND | 16384 | Inbound payload bytes per connection (16 KiB/s) |
 | RELAY_HANDSHAKES_PER_SECOND | 100 | Global public request attempts |
 | RELAY_HANDSHAKES_PER_IP_PER_SECOND | 5 | Public attempts per source IP |
 | RELAY_MAX_IPS | 10000 | New addresses rejected when full |
@@ -111,7 +112,7 @@ go test -race ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
 
-Local smoke measurement on Linux amd64, Intel Core Ultra 5 125H, Go 1.26.12,
+Historical smoke measurement before the 16 KiB/s default on Linux amd64, Intel Core Ultra 5 125H, Go 1.26.12,
 with 100 loopback clients in 50 pairs and both handshake rates raised to 150/s.
 At a paced 20 messages/s per sender, 5,000 binary messages of 1,024 bytes
 reached their recipients in 5.001 seconds. Relay peak RSS was 20,024 KiB.

@@ -19,7 +19,6 @@ import (
 )
 
 var pathA = "/" + strings.Repeat("a", 64)
-var pathB = "/" + strings.Repeat("b", 64)
 
 func defaults() config {
 	c, err := parseConfig(func(string) (string, bool) { return "", false })
@@ -176,6 +175,21 @@ func TestRequests(t *testing.T) {
 	}
 }
 
+func TestDefaultPayloadLimits(t *testing.T) {
+	c := defaults()
+	if c.maxMessage != 4096 || c.bytes != 16384 {
+		t.Fatalf("unexpected defaults: message=%d bytes/s=%d", c.maxMessage, c.bytes)
+	}
+	s, url := start(t, c)
+	a, b := dial(t, url+pathA), dial(t, url+pathA)
+	eventually(t, func() bool { return count(s, 2) })
+	data := make([]byte, 4096)
+	send(t, a, websocket.MessageBinary, data)
+	receive(t, b, websocket.MessageBinary, data)
+	send(t, a, websocket.MessageBinary, make([]byte, 4097))
+	closed(t, a, websocket.StatusMessageTooBig)
+}
+
 func TestFragmentAndRates(t *testing.T) {
 	for _, test := range []string{"fragment", "size", "message", "byte"} {
 		t.Run(test, func(t *testing.T) {
@@ -288,6 +302,65 @@ func TestConcurrentReservations(t *testing.T) {
 	}
 }
 
+func TestDeliveryWhileAwaitingPong(t *testing.T) {
+	c := defaults()
+	c.ping = 30 * time.Millisecond
+	c.pong = 4 * time.Second
+	s, url := start(t, c)
+	ping := make(chan struct{}, 1)
+	receiver, _, err := websocket.Dial(t.Context(), url+pathA, &websocket.DialOptions{
+		OnPingReceived: func(context.Context, []byte) bool {
+			select {
+			case ping <- struct{}{}:
+			default:
+			}
+			return false
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receiver.CloseNow()
+	sender := dial(t, url+pathA)
+	eventually(t, func() bool { return count(s, 2) })
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		kind, data, err := receiver.Read(ctx)
+		if err == nil && (kind != websocket.MessageBinary || string(data) != "update") {
+			err = fmt.Errorf("unexpected delivery")
+		}
+		result <- err
+	}()
+	select {
+	case <-ping:
+	case <-ctx.Done():
+		t.Fatal("no ping received")
+	}
+	send(t, sender, websocket.MessageBinary, []byte("update"))
+	if err := <-result; err != nil {
+		t.Fatal("delivery stalled during ping", err)
+	}
+}
+
+func TestPongTimeoutReleasesChannel(t *testing.T) {
+	c := defaults()
+	c.perChannel = 1
+	c.ping = 50 * time.Millisecond
+	c.pong = 100 * time.Millisecond
+	s, url := start(t, c)
+	// Without a reader this client never responds to a ping.
+	dial(t, url+pathA)
+	eventually(t, func() bool { return count(s, 1) })
+	eventually(t, func() bool { return count(s, 0) })
+	var m dto.Metric
+	if err := s.m.disconnected.WithLabelValues("ping").Write(&m); err != nil || m.GetCounter().GetValue() != 1 {
+		t.Fatal("expected one ping timeout", err)
+	}
+	dial(t, url+pathA)
+}
+
 func TestShutdown(t *testing.T) {
 	c := defaults()
 	c.ping = 20 * time.Millisecond
@@ -330,6 +403,8 @@ func TestShutdown(t *testing.T) {
 
 func TestSlowReceiver(t *testing.T) {
 	c := defaults()
+	// Fill the socket buffer reliably regardless of the production message limit.
+	c.maxMessage = 64 << 10
 	c.messages = 1000
 	c.bytes = 64 << 20
 	c.write = 2 * time.Second
