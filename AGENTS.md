@@ -1,9 +1,10 @@
 # WebSocket Relay
 
+Always read `AGENTS.local.md` next to this file before starting any task
+in this directory or its subdirectories if the file exists.
+
 Read [README.md](README.md) for the wire contract and configuration and
-[SECURITY.md](SECURITY.md) for the trust boundaries. If AGENTS.local.md
-exists alongside this file, read it for the maintainer's ChatGPT project
-Space and implementation specification. Contributors can work from the
+[SECURITY.md](SECURITY.md) for the trust boundaries. Contributors can work from the
 repository alone.
 
 ## Relay changes
