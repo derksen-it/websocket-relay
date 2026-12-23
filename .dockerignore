@@ -1,0 +1,7 @@
+*
+!*.go
+!go.mod
+!go.sum
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.txt

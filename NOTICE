@@ -1,0 +1,6 @@
+WebSocket Relay
+Copyright 2026 WebSocket Relay contributors
+
+The original relay code is licensed under Apache License 2.0.
+The Go runtime and linked third-party modules retain their own licenses.
+Distribute LICENSE, NOTICE and THIRD_PARTY_NOTICES.txt with the binary.
