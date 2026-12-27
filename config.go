@@ -59,7 +59,7 @@ func parseConfig(lookup func(string) (string, bool)) (config, error) {
 		queueBytes:     number("QUEUE_BYTES_PER_CLIENT", 262144, 1<<30),
 		globalBytes:    number("QUEUE_BYTES_GLOBAL", 33554432, 1<<30),
 		messages:       number("MESSAGES_PER_SECOND", 20, 100000),
-		bytes:          number("BYTES_PER_SECOND", 16<<10, 1<<30),
+		bytes:          number("BYTES_PER_SECOND", 64<<10, 1<<30),
 		handshakes:     number("HANDSHAKES_PER_SECOND", 100, 100000),
 		perIP:          number("HANDSHAKES_PER_IP_PER_SECOND", 5, 100000),
 		maxIPs:         number("MAX_IPS", 10000, 1000000),

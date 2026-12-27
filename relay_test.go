@@ -177,15 +177,19 @@ func TestRequests(t *testing.T) {
 
 func TestDefaultPayloadLimits(t *testing.T) {
 	c := defaults()
-	if c.maxMessage != 4096 || c.bytes != 16384 {
+	if c.maxMessage != 4096 || c.bytes != 65536 {
 		t.Fatalf("unexpected defaults: message=%d bytes/s=%d", c.maxMessage, c.bytes)
 	}
 	s, url := start(t, c)
 	a, b := dial(t, url+pathA), dial(t, url+pathA)
 	eventually(t, func() bool { return count(s, 2) })
 	data := make([]byte, 4096)
-	send(t, a, websocket.MessageBinary, data)
-	receive(t, b, websocket.MessageBinary, data)
+	// A full second of bandwidth fits in 16 maximum-size messages.
+	for i := range 16 {
+		data[0] = byte(i)
+		send(t, a, websocket.MessageBinary, data)
+		receive(t, b, websocket.MessageBinary, data)
+	}
 	send(t, a, websocket.MessageBinary, make([]byte, 4097))
 	closed(t, a, websocket.StatusMessageTooBig)
 }

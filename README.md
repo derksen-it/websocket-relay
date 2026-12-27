@@ -71,7 +71,7 @@ positive. Durations use Go syntax from 1ms through 24h. IP expiry is at least
 | RELAY_QUEUE_BYTES_PER_CLIENT | 262144 | Outstanding bytes per recipient |
 | RELAY_QUEUE_BYTES_GLOBAL | 33554432 | Outstanding bytes across recipients |
 | RELAY_MESSAGES_PER_SECOND | 20 | Inbound messages per connection |
-| RELAY_BYTES_PER_SECOND | 16384 | Inbound payload bytes per connection (16 KiB/s) |
+| RELAY_BYTES_PER_SECOND | 65536 | Inbound payload bytes per connection (64 KiB/s) |
 | RELAY_HANDSHAKES_PER_SECOND | 100 | Global public request attempts |
 | RELAY_HANDSHAKES_PER_IP_PER_SECOND | 5 | Public attempts per source IP |
 | RELAY_MAX_IPS | 10000 | New addresses rejected when full |
